@@ -11573,6 +11573,16 @@ def qwen4_folder(a) -> Path:
     return Path(getattr(a, "models_dir", None) or (home() / "models")) / qwen4_family.FAMILY
 
 
+def qwen4_tier_bytes(folder: Path, model: str, selected: str | None) -> int | None:
+    """Size the selected .strata file even when a custom build has its own name."""
+    if model not in qwen4_family.BUILDS:
+        return None
+    path = Path(selected) if selected else folder
+    if not (path.suffix.lower() == ".strata" and path.is_file()):
+        path = folder / qwen4_family.MODEL_FILES[model]
+    return path.stat().st_size if path.is_file() else None
+
+
 def qwen4_offered(a=None) -> bool:
     """Is Qwen4-35B-A3B in the menu: released (data/qwen4-sources.json), a source set by hand (STRATA_QWEN4_SOURCE), STRATA_QWEN4_SHOW=1, or a model file already in the folder.  Unreleased
     with none of those, nothing is offered."""
@@ -13401,8 +13411,7 @@ def install_qwen4(a, family, gpu, hip, amd, cuda_tk, multi, port, ram, adopted):
     if qwen4_family.uses_metal_converter(model, backend):         # a .strata tier on a Mac: converted at install, runs on `strata` (Q4-METAL's flow: install_qwen4_metal)
         return install_qwen4_metal(a, family, fam, gpu, port, adopted, model=model, ctx=ctx, tag=tag, folder=folder, own=own, vram_gib=vram_gib, ram_gib=ram_gib, unified=unified, mtp_mode=mtp_mode,
                                    effort=effort, ple_asked=ple_asked, kv=kv, vision=vision, loop_on=loop_on)
-    tier_now = folder / qwen4_family.MODEL_FILES[model] if model in qwen4_family.BUILDS else None         # the file that is on the disk (v2 or v3) decides how big the tier is for the route rule; none yet: the current pin (v3)
-    tier_bytes = tier_now.stat().st_size if (tier_now is not None and tier_now.is_file()) else None
+    tier_bytes = qwen4_tier_bytes(folder, model, getattr(a, "gguf_dir", None))
     if qwen4_family.uses_main_converter(model, backend, vram_gib=0.0 if unified else vram_gib, ctx=ctx, model_bytes=tier_bytes, ram_gib=ram_gib, pictures=vision):          # a .strata tier on CUDA/SYCL main `strata` (STRATA_QWEN4_ON_MAIN=1/0 forces; else the default rule: it does not fit the card and the engine declares strata_on_main): falls back cleanly to strata-q4-lite when disk is short
         rc_main = install_qwen4_main(a, family, fam, gpu, hip, amd, cuda_tk, port, adopted, model=model, ctx=ctx, tag=tag, folder=folder, own=own, backend=backend, vram_gib=vram_gib, ram_gib=ram_gib,
                                      unified=unified, mtp_mode=mtp_mode, effort=effort, ple_asked=ple_asked, kv=kv, vision=vision, loop_on=loop_on)

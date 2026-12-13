@@ -162,6 +162,18 @@ class RouteRule(unittest.TestCase):
 
 
 class SetupAsksTheRule(unittest.TestCase):
+    def test_route_uses_the_selected_custom_file_even_beside_a_stock_tier(self):
+        import setup
+        with tempfile.TemporaryDirectory() as tmp:
+            folder = Path(tmp)
+            custom = folder / "My build.strata"
+            custom.write_bytes(b"custom")
+            self.assertIsNone(setup.qwen4_tier_bytes(folder, "Balanced", None))
+            self.assertEqual(setup.qwen4_tier_bytes(folder, "Balanced", str(custom)), 6)
+            (folder / F.MODEL_FILES["Balanced"]).write_bytes(b"stock")
+            self.assertEqual(setup.qwen4_tier_bytes(folder, "Balanced", str(custom)), 6)
+            self.assertEqual(setup.qwen4_tier_bytes(folder, "Balanced", str(folder)), 5)
+
     def test_the_lazy_preparation_follows_the_rule_and_the_installed_file(self):
         import setup
         folder_cfg = {"model_name": "qwen4-35b-a3b-compact", "exe": "component:strata-q4-lite/strata-q4-lite", "args": ["--model", "/m/Qwen4-35B-A3B-Compact.strata", "--ple-gguf", "/m/ple.gguf", "--max-ctx", "131072"]}
